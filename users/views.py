@@ -1,6 +1,10 @@
+import logging
+
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.shortcuts import get_object_or_404
+
+
 
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
@@ -19,6 +23,7 @@ from .schema import (
 
 User = get_user_model()
 
+logger = logging.getLogger(__name__)
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -46,6 +51,7 @@ class RegisterView(generics.CreateAPIView):
         try:
             send_verification_email(user, request)
         except Exception:
+            logger.exception("PaySplit verification email failed")
             return Response(
                 {
                     "message": (
