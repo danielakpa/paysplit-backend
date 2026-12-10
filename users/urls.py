@@ -1,7 +1,12 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import RegisterView, VerifyEmailView
+from .views import (
+    RegisterView,
+    VerifyEmailView,
+    ResendVerificationEmailView,
+)
+
 from .auth_views import EmailOrPhoneLoginView
 from .phone_views import RequestPhoneOTPView, VerifyPhoneOTPView
 from .kyc_views import KYCSubmissionView
@@ -61,4 +66,10 @@ urlpatterns = [
         ChangePasswordView.as_view(),
         name="change-password",
     ),
+
+    path(
+    "resend-verification/",
+    ResendVerificationEmailView.as_view(),
+    name="resend-verification",
+),
 ]

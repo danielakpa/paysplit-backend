@@ -127,3 +127,51 @@ class VerifyEmailView(APIView):
         return Response({
             "message": "Email verified successfully."
         })
+
+class ResendVerificationEmailView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        tags=["Authentication"],
+        summary="Resend email verification",
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "email": {"type": "string", "format": "email"}
+                },
+                "required": ["email"],
+            }
+        },
+        responses={200: MessageResponseSerializer},
+    )
+    def post(self, request):
+        email = request.data.get("email", "").strip().lower()
+
+        user = User.objects.filter(email__iexact=email).first()
+
+        if not user:
+            return Response({
+                "message": "If the account exists, a verification email will be sent."
+            })
+
+        if user.is_email_verified:
+            return Response({
+                "message": "Email is already verified."
+            })
+
+        try:
+            send_verification_email(user, request)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "PaySplit verification email resend failed"
+            )
+            return Response(
+                {"error": "Unable to send verification email. Please try again."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response({
+            "message": "Verification email sent successfully."
+        })
