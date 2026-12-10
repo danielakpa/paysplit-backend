@@ -1,0 +1,163 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div id="content-main">
+
+    <div class="module">
+        <h2>Salary account</h2>
+
+        <table>
+            <tr>
+                <th scope="row">Customer</th>
+                <td>{{ salary_account.user.email }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Provider</th>
+                <td>{{ salary_account.provider }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Account number</th>
+                <td>{{ salary_account.account_number|default:"Not provided" }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Bank</th>
+                <td>{{ salary_account.bank_name|default:"Not provided" }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Currency</th>
+                <td>{{ salary_account.currency }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Status</th>
+                <td>{{ salary_account.status }}</td>
+            </tr>
+        </table>
+    </div>
+
+    {% if completed %}
+        <div class="messagelist">
+            <div class="success">
+                Sandbox salary pay-in processed successfully.
+            </div>
+        </div>
+
+        <div class="module">
+            <h2>Payment result</h2>
+
+            <table>
+                <tr>
+                    <th scope="row">Deposit ID</th>
+                    <td>{{ deposit.id }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">Amount</th>
+                    <td>₦{{ amount_display }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">Deposit status</th>
+                    <td>{{ deposit.status }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">Provider reference</th>
+                    <td>{{ deposit.provider_reference }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">Split execution</th>
+                    <td>{{ result.execution_status }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">Duplicate request</th>
+                    <td>{{ result.duplicate|yesno:"Yes,No" }}</td>
+                </tr>
+            </table>
+        </div>
+
+        <p>
+            <a class="button"
+               href="{% url 'admin:finance_salaryaccount_changelist' %}">
+                Return to salary accounts
+            </a>
+        </p>
+
+    {% elif confirming %}
+        <div class="module">
+            <h2>Review sandbox pay-in</h2>
+
+            <p>
+                You are about to simulate a salary deposit of
+                <strong>₦{{ amount_display }}</strong>.
+            </p>
+
+            <p>
+                This is a sandbox operation. No real money will be transferred.
+                Confirming will process the deposit through the salary webhook,
+                ledger, and split execution services.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="confirm">
+                <input
+                    type="hidden"
+                    name="confirmation_token"
+                    value="{{ confirmation_token }}"
+                >
+
+                <div class="submit-row">
+                    <input
+                        type="submit"
+                        value="Confirm sandbox pay-in"
+                        class="default"
+                    >
+                    <a
+                        href="{% url 'admin:finance_salaryaccount_sandbox_payin' salary_account.pk %}"
+                        class="button cancel-link"
+                    >
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+
+    {% else %}
+        <div class="module">
+            <h2>Initiate sandbox salary pay-in</h2>
+
+            <p>
+                Enter the amount in Nigerian naira. The amount will be
+                converted to kobo before processing.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="preview">
+
+                {{ form.non_field_errors }}
+
+                <div class="form-row">
+                    {{ form.amount.errors }}
+                    {{ form.amount.label_tag }}
+                    {{ form.amount }}
+                    <p class="help">{{ form.amount.help_text }}</p>
+                </div>
+
+                <div class="submit-row">
+                    <input
+                        type="submit"
+                        value="Review pay-in"
+                        class="default"
+                    >
+                    <a
+                        href="{% url 'admin:finance_salaryaccount_changelist' %}"
+                        class="button cancel-link"
+                    >
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,312 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+
+<div style="margin-bottom: 20px;">
+    <a href="{{ user_changelist_url }}" class="button">
+        Back to users
+    </a>
+</div>
+
+<div class="module">
+    <h2>User profile</h2>
+    <table>
+        <tr><th>ID</th><td>{{ user_record.id }}</td></tr>
+        <tr><th>Email</th><td>{{ user_record.email }}</td></tr>
+        <tr><th>First name</th><td>{{ user_record.first_name|default:"—" }}</td></tr>
+        <tr><th>Last name</th><td>{{ user_record.last_name|default:"—" }}</td></tr>
+        <tr><th>Phone</th><td>{{ user_record.phone_number|default:"—" }}</td></tr>
+        <tr><th>Country</th><td>{{ user_record.country|default:"—" }}</td></tr>
+        <tr><th>Email verified</th><td>{{ user_record.is_email_verified|yesno:"Yes,No" }}</td></tr>
+        <tr><th>Phone verified</th><td>{{ user_record.is_phone_verified|yesno:"Yes,No" }}</td></tr>
+        <tr><th>Account active</th><td>{{ user_record.is_active|yesno:"Yes,No" }}</td></tr>
+        <tr><th>Date joined</th><td>{{ user_record.date_joined }}</td></tr>
+    </table>
+</div>
+
+<div class="module">
+    <h2>KYC verification</h2>
+
+    {% if kyc %}
+        <table>
+            <tr><th>Document type</th><td>{{ kyc.get_document_type_display }}</td></tr>
+            <tr><th>Document number</th><td>{{ kyc.masked_document_number|default:"Not provided" }}</td></tr>
+            <tr><th>Status</th><td>{{ kyc.get_status_display }}</td></tr>
+            <tr><th>Provider</th><td>{{ kyc.provider|default:"—" }}</td></tr>
+            <tr><th>Submitted</th><td>{{ kyc.submitted_at }}</td></tr>
+            <tr><th>Reviewed</th><td>{{ kyc.reviewed_at|default:"—" }}</td></tr>
+            <tr><th>Reviewed by</th><td>{{ kyc.reviewed_by|default:"—" }}</td></tr>
+            <tr><th>Rejection reason</th><td>{{ kyc.rejection_reason|default:"—" }}</td></tr>
+        </table>
+    {% else %}
+        <p>This user has not submitted KYC.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Salary account</h2>
+
+    {% if salary_account %}
+        <table>
+            <tr><th>Provider</th><td>{{ salary_account.provider }}</td></tr>
+            <tr><th>Account number</th>
+                <td>
+                    {% if salary_account.account_number %}
+                        ••••{{ salary_account.account_number|slice:"-4:" }}
+                    {% else %}
+                        Not provided
+                    {% endif %}
+                </td>
+            </tr>
+            <tr><th>Bank</th><td>{{ salary_account.bank_name|default:"—" }}</td></tr>
+            <tr><th>Account name</th><td>{{ salary_account.account_name|default:"—" }}</td></tr>
+            <tr><th>Currency</th><td>{{ salary_account.currency }}</td></tr>
+            <tr><th>Status</th><td>{{ salary_account.get_status_display }}</td></tr>
+        </table>
+    {% else %}
+        <p>No salary account has been created for this user.</p>
+    {% endif %}
+
+    <h3>Confirmed salary received</h3>
+    <p><strong>NGN {{ confirmed_salary_total|floatformat:2 }}</strong></p>
+</div>
+
+<div class="module">
+    <h2>Salary deposits</h2>
+
+    {% if deposits %}
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Provider</th>
+                    <th>Reference</th>
+                    <th>Amount</th>
+                    <th>Currency</th>
+                    <th>Status</th>
+                    <th>Received</th>
+                    <th>Confirmed</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for deposit in deposits %}
+                    <tr>
+                        <td>{{ deposit.id }}</td>
+                        <td>{{ deposit.provider }}</td>
+                        <td>{{ deposit.provider_reference }}</td>
+                        <td>{{ deposit.amount_minor }}</td>
+                        <td>{{ deposit.currency }}</td>
+                        <td>{{ deposit.get_status_display }}</td>
+                        <td>{{ deposit.received_at|default:"—" }}</td>
+                        <td>{{ deposit.confirmed_at|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No salary deposits found.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Wallets</h2>
+
+    {% if wallets %}
+        <table>
+            <thead>
+                <tr><th>Name</th><th>Currency</th><th>Status</th><th>Created</th></tr>
+            </thead>
+            <tbody>
+                {% for wallet in wallets %}
+                    <tr>
+                        <td>{{ wallet.name }}</td>
+                        <td>{{ wallet.currency }}</td>
+                        <td>{{ wallet.get_status_display }}</td>
+                        <td>{{ wallet.created_at }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No wallets found.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Beneficiaries</h2>
+
+    {% if beneficiaries %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Bank</th>
+                    <th>Account number</th>
+                    <th>Status</th>
+                    <th>Currency</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for beneficiary in beneficiaries %}
+                    <tr>
+                        <td>{{ beneficiary.name }}</td>
+                        <td>{{ beneficiary.bank_name }}</td>
+                        <td>••••{{ beneficiary.account_number|slice:"-4:" }}</td>
+                        <td>{{ beneficiary.get_status_display }}</td>
+                        <td>{{ beneficiary.currency }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No beneficiaries found.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Split rules</h2>
+
+    {% if split_rules %}
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Method</th>
+                    <th>Destination</th>
+                    <th>Amount (minor units)</th>
+                    <th>Percentage</th>
+                    <th>Priority</th>
+                    <th>Active</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rule in split_rules %}
+                    <tr>
+                        <td>{{ rule.id }}</td>
+                        <td>{{ rule.get_method_display }}</td>
+                        <td>
+                            {% if rule.wallet %}
+                                Wallet: {{ rule.wallet.name }}
+                            {% elif rule.beneficiary %}
+                                Beneficiary: {{ rule.beneficiary.name }}
+                            {% endif %}
+                        </td>
+                        <td>{{ rule.amount_minor|default:"—" }}</td>
+                        <td>{{ rule.percentage|default:"—" }}</td>
+                        <td>{{ rule.priority }}</td>
+                        <td>{{ rule.is_active|yesno:"Yes,No" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No split rules found.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Split execution history</h2>
+
+    {% if executions %}
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Deposit reference</th>
+                    <th>Status</th>
+                    <th>Salary (minor units)</th>
+                    <th>Allocated (minor units)</th>
+                    <th>Started</th>
+                    <th>Completed</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for execution in executions %}
+                    <tr>
+                        <td>{{ execution.id }}</td>
+                        <td>{{ execution.deposit.provider_reference }}</td>
+                        <td>{{ execution.get_status_display }}</td>
+                        <td>{{ execution.total_salary_minor }}</td>
+                        <td>{{ execution.total_allocated_minor }}</td>
+                        <td>{{ execution.started_at }}</td>
+                        <td>{{ execution.completed_at|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No split executions found.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Split allocation outcomes</h2>
+
+    {% if allocations %}
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Execution</th>
+                    <th>Rule</th>
+                    <th>Amount (minor units)</th>
+                    <th>Status</th>
+                    <th>Failure reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for allocation in allocations %}
+                    <tr>
+                        <td>{{ allocation.id }}</td>
+                        <td>{{ allocation.execution_id }}</td>
+                        <td>{{ allocation.rule_id }}</td>
+                        <td>{{ allocation.amount_minor }}</td>
+                        <td>{{ allocation.get_status_display }}</td>
+                        <td>{{ allocation.failure_reason|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No allocations found.</p>
+    {% endif %}
+</div>
+
+<div class="module">
+    <h2>Payment attempts</h2>
+
+    {% if payment_attempts %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Provider</th>
+                    <th>Attempt</th>
+                    <th>Amount (minor units)</th>
+                    <th>Status</th>
+                    <th>Failure reason</th>
+                    <th>Initiated</th>
+                    <th>Completed</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for attempt in payment_attempts %}
+                    <tr>
+                        <td>{{ attempt.reference }}</td>
+                        <td>{{ attempt.provider }}</td>
+                        <td>{{ attempt.attempt_number }}</td>
+                        <td>{{ attempt.amount_minor }}</td>
+                        <td>{{ attempt.get_status_display }}</td>
+                        <td>{{ attempt.failure_reason|default:"—" }}</td>
+                        <td>{{ attempt.initiated_at }}</td>
+                        <td>{{ attempt.completed_at|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No payment attempts found.</p>
+    {% endif %}
+</div>
+
+{% endblock %}

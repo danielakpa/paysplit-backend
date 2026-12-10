@@ -1,0 +1,746 @@
+openapi: 3.0.3
+info:
+  title: PaySplit API
+  version: 1.0.0
+  description: "\nPaySplit automatically allocates confirmed salary deposits\naccording
+    to user-defined wallet and beneficiary rules.\n\nThe API supports:\n\n- User registration
+    and authentication.\n- Email and phone verification.\n- Identity verification
+    (KYC).\n- Salary deposit webhooks.\n- Salary split previews.\n- Confirmed manual
+    salary split execution.\n\nCurrency supported in version 1: NGN.\n\nFinancial
+    operations are currently implemented using\nsandbox payment integrations.\n    "
+paths:
+  /api/auth/kyc/submit/:
+    post:
+      operationId: auth_kyc_submit_create
+      description: Submits BVN or NIN details for identity verification. Email and
+        phone verification must be completed first, and the user's profile must contain
+        first and last names. Document numbers are write-only and must never be exposed
+        in API responses.
+      summary: Submit identity verification
+      tags:
+      - KYC Verification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KYCSubmissionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KYCResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Authenticates a user using their email address or phone number
+        and password. Returns JWT access and refresh tokens.
+      summary: Login using email or phone number
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailOrPhoneTokenRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/auth/phone/request-otp/:
+    post:
+      operationId: auth_phone_request_otp_create
+      description: Requests a six-digit OTP for the authenticated user's phone number.
+        OTP expires after five minutes.
+      summary: Request phone verification OTP
+      tags:
+      - Phone Verification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneNumberRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneOTPResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/phone/verify-otp/:
+    post:
+      operationId: auth_phone_verify_otp_create
+      description: Verifies the authenticated user's phone number using the six-digit
+        OTP. Maximum five attempts are allowed per OTP.
+      summary: Verify phone number using OTP
+      tags:
+      - Phone Verification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyPhoneOTPRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/register/:
+    post:
+      operationId: auth_register_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registration'
+          description: ''
+  /api/auth/token/refresh/:
+    post:
+      operationId: auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/auth/verify-email/{token}/:
+    get:
+      operationId: auth_verify_email_retrieve
+      description: Verifies a user's email address using the signed verification token
+        sent by email. The token expires after 24 hours.
+      summary: Verify email address
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - Authentication
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/finance/deposits/{deposit_id}/run-split/:
+    post:
+      operationId: finance_deposits_run_split_create
+      description: Execute a previously previewed salary split using its confirmation
+        token. The token is time-limited and bound to the user, deposit, and previewed
+        allocation details. Repeated requests are handled idempotently.
+      summary: Confirm and execute a salary split
+      parameters:
+      - in: path
+        name: deposit_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Salary Splitting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualSplitRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManualSplitResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+  /api/finance/deposits/{deposit_id}/split-preview/:
+    get:
+      operationId: finance_deposits_split_preview_retrieve
+      description: Preview how a confirmed salary deposit will be allocated according
+        to the user's active split rules. This operation does not execute transfers.
+        It returns a short-lived confirmation token for the manual split endpoint.
+      summary: Preview a salary split
+      parameters:
+      - in: path
+        name: deposit_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Salary Splitting
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalarySplitPreviewResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+  /api/finance/webhooks/{provider}/beneficiary-transfers/:
+    post:
+      operationId: finance_webhooks_beneficiary_transfers_create
+      description: Receive and process a beneficiary transfer notification from a
+        payment provider. The raw JSON payload is authenticated using the X-Webhook-Signature
+        header before processing. Payloads larger than 64 KB are rejected. This endpoint
+        does not require JWT authentication.
+      summary: Process a beneficiary transfer webhook
+      parameters:
+      - in: header
+        name: X-Webhook-Signature
+        schema:
+          type: string
+        description: Provider-generated webhook signature.
+        required: true
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - Webhooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+  /api/finance/webhooks/{provider}/salary-deposits/:
+    post:
+      operationId: finance_webhooks_salary_deposits_create
+      description: Receive and process a salary deposit notification from a payment
+        provider. The raw JSON payload is authenticated using the X-Webhook-Signature
+        header before processing. Payloads larger than 64 KB are rejected. This endpoint
+        does not require JWT authentication.
+      summary: Process a salary deposit webhook
+      parameters:
+      - in: header
+        name: X-Webhook-Signature
+        schema:
+          type: string
+        description: Provider-generated webhook signature.
+        required: true
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - Webhooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceErrorResponse'
+          description: ''
+components:
+  schemas:
+    DocumentTypeEnum:
+      enum:
+      - BVN
+      - NIN
+      type: string
+      description: |-
+        * `BVN` - BVN
+        * `NIN` - NIN
+    EmailOrPhoneTokenRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - identifier
+      - password
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+      - error
+    FinanceErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        error:
+          type: string
+        message:
+          type: string
+    KYCResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        status:
+          type: string
+        document_type:
+          type: string
+        masked_document_number:
+          type: string
+        reference:
+          type: string
+      required:
+      - document_type
+      - masked_document_number
+      - message
+      - reference
+      - status
+    KYCSubmissionRequest:
+      type: object
+      properties:
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        document_number:
+          type: string
+          writeOnly: true
+          minLength: 11
+          maxLength: 11
+        date_of_birth:
+          type: string
+          format: date
+      required:
+      - date_of_birth
+      - document_number
+      - document_type
+    LoginResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/LoginUserResponse'
+      required:
+      - access
+      - refresh
+      - user
+    LoginUserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        phone_number:
+          type: string
+          nullable: true
+        first_name:
+          type: string
+        last_name:
+          type: string
+      required:
+      - email
+      - first_name
+      - id
+      - last_name
+    ManualSplitRequestRequest:
+      type: object
+      properties:
+        confirmation_token:
+          type: string
+          minLength: 1
+      required:
+      - confirmation_token
+    ManualSplitResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        execution:
+          $ref: '#/components/schemas/SplitExecutionResponse'
+      required:
+      - execution
+      - message
+      - success
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+      - message
+    PhoneNumberRequest:
+      type: object
+      properties:
+        phone_number:
+          type: string
+          minLength: 1
+      required:
+      - phone_number
+    PhoneOTPResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - message
+    Registration:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 255
+      required:
+      - email
+      - id
+    RegistrationRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+      - password_confirm
+    SalarySplitPreviewResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        deposit_id:
+          type: integer
+        salary_minor:
+          type: integer
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/SplitAllocationResponse'
+        remaining_minor:
+          type: integer
+        currency:
+          type: string
+        confirmation_token:
+          type: string
+        confirmation_expires_in:
+          type: integer
+      required:
+      - allocations
+      - confirmation_expires_in
+      - confirmation_token
+      - currency
+      - deposit_id
+      - message
+      - remaining_minor
+      - salary_minor
+      - success
+    SplitAllocationResponse:
+      type: object
+      properties:
+        rule_id:
+          type: integer
+        method:
+          type: string
+        priority:
+          type: integer
+        destination:
+          nullable: true
+        amount_minor:
+          type: integer
+        status:
+          type: string
+        failure_reason:
+          type: string
+          nullable: true
+      required:
+      - amount_minor
+      - destination
+      - method
+      - priority
+      - rule_id
+      - status
+    SplitExecutionResponse:
+      type: object
+      properties:
+        execution_id:
+          type: integer
+        deposit_id:
+          type: integer
+        status:
+          type: string
+        total_salary_minor:
+          type: integer
+        total_allocated_minor:
+          type: integer
+        remaining_minor:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/SplitAllocationResponse'
+      required:
+      - allocations
+      - completed_at
+      - deposit_id
+      - execution_id
+      - remaining_minor
+      - started_at
+      - status
+      - total_allocated_minor
+      - total_salary_minor
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+      required:
+      - access
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+    VerifyPhoneOTPRequest:
+      type: object
+      properties:
+        otp:
+          type: string
+          minLength: 1
+          pattern: ^\d{6}$
+      required:
+      - otp
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

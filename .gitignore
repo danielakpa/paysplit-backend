@@ -221,3 +221,33 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+*.sqlite3
+
+# Environment
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+# Local feature backups
+backup_beneficiary_feature_2/
+backup_wallet_feature_1/
+
+# Generated static files
+staticfiles/
+
+# Local feature backups
+backup_beneficiary_feature_2/
+backup_wallet_feature_1/

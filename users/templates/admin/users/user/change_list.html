@@ -1,0 +1,40 @@
+{% extends "admin/change_list.html" %}
+
+{% block content %}
+<div style="
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+">
+    <div class="module" style="padding: 18px;">
+        <h2>Total registered users</h2>
+        <p style="font-size: 28px; font-weight: bold;">
+            {{ dashboard_stats.total_users }}
+        </p>
+    </div>
+
+    <div class="module" style="padding: 18px;">
+        <h2>KYC-approved users</h2>
+        <p style="font-size: 28px; font-weight: bold;">
+            {{ dashboard_stats.approved_users }}
+        </p>
+    </div>
+
+    <div class="module" style="padding: 18px;">
+        <h2>Not KYC-approved</h2>
+        <p style="font-size: 28px; font-weight: bold;">
+            {{ dashboard_stats.not_approved_users }}
+        </p>
+    </div>
+
+    <div class="module" style="padding: 18px;">
+        <h2>Confirmed salary received</h2>
+        <p style="font-size: 24px; font-weight: bold;">
+            NGN {{ dashboard_stats.confirmed_salary_total|floatformat:2 }}
+        </p>
+    </div>
+</div>
+
+{{ block.super }}
+{% endblock %}
