@@ -1,3 +1,4 @@
+
 import json
 import os
 import urllib.request
@@ -51,6 +52,8 @@ def send_verification_email(user, request):
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "PaySplit/1.0",
         },
         method="POST",
     )
