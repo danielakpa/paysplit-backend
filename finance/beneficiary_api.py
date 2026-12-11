@@ -8,8 +8,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+
+
 from finance.providers.router import PaymentProviderRouter
 from finance.models import Beneficiary
+
+from drf_spectacular.utils import extend_schema
 
 
 class BeneficiaryWriteSerializer(serializers.ModelSerializer):
@@ -143,6 +147,11 @@ class BeneficiaryListCreateView(APIView):
             BeneficiaryReadSerializer(beneficiaries, many=True).data
         )
 
+        
+    @extend_schema(
+        request=BeneficiaryWriteSerializer,
+        responses={201: BeneficiaryReadSerializer},
+    )
     def post(self, request):
         serializer = BeneficiaryWriteSerializer(
             data=request.data,
