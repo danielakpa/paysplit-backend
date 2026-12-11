@@ -7,6 +7,8 @@ from .views import (
     ResendVerificationEmailView,
 )
 
+from .email_views import RequestEmailOTPView, VerifyEmailOTPView
+
 from .auth_views import EmailOrPhoneLoginView
 from .phone_views import RequestPhoneOTPView, VerifyPhoneOTPView
 from .kyc_views import KYCSubmissionView
@@ -71,5 +73,17 @@ urlpatterns = [
     "resend-verification/",
     ResendVerificationEmailView.as_view(),
     name="resend-verification",
+),
+
+path(
+    "email/request-otp/",
+    RequestEmailOTPView.as_view(),
+    name="request-email-otp",
+),
+
+path(
+    "email/verify-otp/",
+    VerifyEmailOTPView.as_view(),
+    name="verify-email-otp",
 ),
 ]

@@ -122,7 +122,10 @@ REST_FRAMEWORK = {
     ),
     "PAGE_SIZE": 20,
 
-    # OpenAPI schema generator
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+
     "DEFAULT_SCHEMA_CLASS": (
         "drf_spectacular.openapi.AutoSchema"
     ),
@@ -165,13 +168,24 @@ sandbox payment integrations.
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+
     "SWAGGER_UI_SETTINGS": {
         "deepLinking": True,
         "persistAuthorization": True,
     },
+
+    "APPEND_COMPONENTS": {
+        "securitySchemes": {
+            "jwtAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+            },
+        },
+    },
+
+    "SECURITY": [{"jwtAuth": []}],
 }
-
-
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {
