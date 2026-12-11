@@ -184,7 +184,11 @@ class BeneficiaryDetailView(APIView):
         return Response(
             BeneficiaryReadSerializer(beneficiary).data
         )
-
+        
+    @extend_schema(
+        request=BeneficiaryWriteSerializer,
+        responses={200: BeneficiaryReadSerializer},
+    )
     def patch(self, request, beneficiary_id):
         beneficiary = self.get_object(request, beneficiary_id)
 
