@@ -19,6 +19,8 @@ from finance.models import (
 )
 
 
+from drf_spectacular.utils import extend_schema
+
 class SplitRuleReadSerializer(serializers.ModelSerializer):
     wallet_id = serializers.IntegerField(read_only=True)
     beneficiary_id = serializers.IntegerField(read_only=True)
@@ -87,15 +89,16 @@ class SplitRuleWriteSerializer(serializers.Serializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        user = self.context["request"].user
+        request = self.context.get("request")
 
-        self.fields["wallet_id"].queryset = Wallet.objects.filter(
-            user=user
-        )
+        if request and request.user.is_authenticated:
+            self.fields["wallet_id"].queryset = Wallet.objects.filter(
+                user=request.user
+            )
 
-        self.fields["beneficiary_id"].queryset = Beneficiary.objects.filter(
-            user=user
-        )
+            self.fields["beneficiary_id"].queryset = Beneficiary.objects.filter(
+                user=request.user
+            )
 
     def validate(self, attrs):
         if "user" in self.initial_data:
@@ -187,6 +190,10 @@ class SplitRuleListCreateView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
+
+    @extend_schema(
+        responses={200: SplitRuleReadSerializer(many=True)},
+    )
     def get(self, request):
         rules = SplitRule.objects.filter(
             user=request.user
@@ -203,6 +210,10 @@ class SplitRuleListCreateView(APIView):
             SplitRuleReadSerializer(rules, many=True).data
         )
 
+    @extend_schema(
+        request=SplitRuleWriteSerializer,
+        responses={201: SplitRuleReadSerializer},
+    )
     def post(self, request):
         serializer = SplitRuleWriteSerializer(
             data=request.data,
@@ -245,6 +256,10 @@ class SplitRuleDetailView(APIView):
             "beneficiary",
         ).first()
 
+
+    @extend_schema(
+        responses={200: SplitRuleReadSerializer},
+    )
     def get(self, request, rule_id):
         rule = self.get_object(request, rule_id)
 
@@ -256,6 +271,10 @@ class SplitRuleDetailView(APIView):
 
         return Response(SplitRuleReadSerializer(rule).data)
 
+    @extend_schema(
+        request=SplitRuleWriteSerializer,
+        responses={200: SplitRuleReadSerializer},
+    )
     def patch(self, request, rule_id):
         rule = self.get_object(request, rule_id)
 
@@ -291,6 +310,14 @@ class SplitRuleDetailView(APIView):
 
         return Response(SplitRuleReadSerializer(rule).data)
 
+
+    @extend_schema(
+        responses={
+            204: None,
+            404: {"description": "Split rule not found."},
+            409: {"description": "Split rule cannot be deleted."},
+        },
+    )
     def delete(self, request, rule_id):
         rule = self.get_object(request, rule_id)
 

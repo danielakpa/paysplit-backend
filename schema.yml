@@ -457,12 +457,21 @@ paths:
         required: true
       tags:
       - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBeneficiaryWriteRequest'
       security:
       - jwtAuth: []
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeneficiaryRead'
+          description: ''
     delete:
       operationId: finance_beneficiaries_destroy
       parameters:
@@ -663,7 +672,7 @@ paths:
           description: No response body
   /api/finance/split-rules/:
     get:
-      operationId: finance_split_rules_retrieve
+      operationId: finance_split_rules_list
       tags:
       - finance
       security:
@@ -671,20 +680,36 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SplitRuleRead'
+          description: ''
     post:
       operationId: finance_split_rules_create
       tags:
       - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SplitRuleWriteRequest'
+        required: true
       security:
       - jwtAuth: []
       - jwtAuth: []
       responses:
-        '200':
-          description: No response body
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitRuleRead'
+          description: ''
   /api/finance/split-rules/{rule_id}/:
     get:
-      operationId: finance_split_rules_retrieve_2
+      operationId: finance_split_rules_retrieve
       parameters:
       - in: path
         name: rule_id
@@ -698,7 +723,11 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitRuleRead'
+          description: ''
     patch:
       operationId: finance_split_rules_partial_update
       parameters:
@@ -709,12 +738,21 @@ paths:
         required: true
       tags:
       - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSplitRuleWriteRequest'
       security:
       - jwtAuth: []
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitRuleRead'
+          description: ''
     delete:
       operationId: finance_split_rules_destroy
       parameters:
@@ -731,6 +769,18 @@ paths:
       responses:
         '204':
           description: No response body
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Split rule not found.
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Split rule cannot be deleted.
+          description: ''
   /api/finance/statement/:
     get:
       operationId: finance_statement_retrieve
@@ -1291,6 +1341,44 @@ components:
           type: string
       required:
       - message
+    MethodEnum:
+      enum:
+      - FIXED
+      - PERCENTAGE
+      type: string
+      description: |-
+        * `FIXED` - Fixed amount
+        * `PERCENTAGE` - Percentage
+    PatchedBeneficiaryWriteRequest:
+      type: object
+      description: Accept beneficiary details without allowing status/provider spoofing.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        category:
+          type: string
+          minLength: 1
+          maxLength: 50
+        narration:
+          type: string
+          maxLength: 255
+        bank_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        bank_code:
+          type: string
+          minLength: 1
+          maxLength: 20
+        account_number:
+          type: string
+          writeOnly: true
+          minLength: 10
+          maxLength: 30
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
     PatchedCustomerProfileRequest:
       type: object
       properties:
@@ -1303,6 +1391,33 @@ components:
         country:
           type: string
           maxLength: 2
+    PatchedSplitRuleWriteRequest:
+      type: object
+      description: Validate customer input and enforce destination ownership.
+      properties:
+        wallet_id:
+          type: integer
+          nullable: true
+        beneficiary_id:
+          type: integer
+          nullable: true
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount_minor:
+          type: integer
+          minimum: 1
+          nullable: true
+        percentage:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        priority:
+          type: integer
+          maximum: 10
+          minimum: 1
+        is_active:
+          type: boolean
     PatchedWalletInputRequest:
       type: object
       properties:
@@ -1478,6 +1593,83 @@ components:
       - status
       - total_allocated_minor
       - total_salary_minor
+    SplitRuleRead:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        wallet_id:
+          type: integer
+          readOnly: true
+        beneficiary_id:
+          type: integer
+          readOnly: true
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount_minor:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        percentage:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - beneficiary_id
+      - created_at
+      - id
+      - method
+      - priority
+      - updated_at
+      - wallet_id
+    SplitRuleWriteRequest:
+      type: object
+      description: Validate customer input and enforce destination ownership.
+      properties:
+        wallet_id:
+          type: integer
+          nullable: true
+        beneficiary_id:
+          type: integer
+          nullable: true
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        amount_minor:
+          type: integer
+          minimum: 1
+          nullable: true
+        percentage:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        priority:
+          type: integer
+          maximum: 10
+          minimum: 1
+        is_active:
+          type: boolean
+      required:
+      - method
+      - priority
     StatusEnum:
       enum:
       - PENDING
