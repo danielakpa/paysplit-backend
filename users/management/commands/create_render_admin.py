@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
-    help = "Create the initial Render administrator."
+    help = "Create or promote the Render administrator."
 
     def handle(self, *args, **options):
         email = os.environ.get("DJANGO_SUPERUSER_EMAIL")
@@ -17,15 +17,22 @@ class Command(BaseCommand):
         User = get_user_model()
         email = email.strip().lower()
 
-        if User.objects.filter(email=email).exists():
-            self.stdout.write("Administrator already exists.")
-            return
+        user = User.objects.filter(email=email).first()
 
-        User.objects.create_superuser(
-            email=email,
-            password=password,
-        )
-
-        self.stdout.write(
-            self.style.SUCCESS("Render administrator created successfully.")
-        )
+        if user:
+            user.is_staff = True
+            user.is_superuser = True
+            user.is_active = True
+            user.set_password(password)
+            user.save()
+            self.stdout.write(self.style.SUCCESS(
+                "Existing account promoted to superuser."
+            ))
+        else:
+            User.objects.create_superuser(
+                email=email,
+                password=password,
+            )
+            self.stdout.write(self.style.SUCCESS(
+                "New superuser created."
+            ))
