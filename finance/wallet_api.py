@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.db.models.deletion import ProtectedError
+
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -15,6 +16,7 @@ from finance.models import (
 )
 from finance.services.ledger import LedgerService
 
+from drf_spectacular.utils import extend_schema
 
 class WalletInputSerializer(serializers.ModelSerializer):
     category = serializers.ChoiceField(choices=Wallet.Category.choices, required=True)
@@ -52,6 +54,10 @@ class WalletListCreateView(APIView):
         wallets = Wallet.objects.filter(user=request.user).select_related("ledger_account").order_by("created_at", "id")
         return Response([wallet_summary(wallet) for wallet in wallets])
 
+    @extend_schema(
+        request=WalletInputSerializer,
+        responses={201: WalletInputSerializer},
+    )
     def post(self, request):
         serializer = WalletInputSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
