@@ -147,7 +147,13 @@ class WalletDetailView(APIView):
             return Response({"detail": "Wallet not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(wallet_summary(wallet))
 
+        
+    @extend_schema(
+        request=WalletInputSerializer,
+        responses={200: WalletInputSerializer},
+    )
     def patch(self, request, wallet_id):
+        wallet = self.get_object(request, wallet_id)
         wallet = self.get_object(request, wallet_id)
         if wallet is None:
             return Response({"detail": "Wallet not found."}, status=status.HTTP_404_NOT_FOUND)
