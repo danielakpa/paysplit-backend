@@ -14,6 +14,8 @@ class SplitAllocationResponseSerializer(serializers.Serializer):
     priority = serializers.IntegerField()
     destination = serializers.JSONField(allow_null=True)
     amount_minor = serializers.IntegerField()
+    requested_amount_minor = serializers.IntegerField(allow_null=True)
+    available_amount_minor = serializers.IntegerField(allow_null=True)
     status = serializers.CharField()
     failure_reason = serializers.CharField(
         allow_null=True,

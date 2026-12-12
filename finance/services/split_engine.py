@@ -83,12 +83,10 @@ class SalarySplitEngine:
         """
         Calculate proposed allocations without moving money.
 
-        Rules:
-        - Percentages use the original salary.
-        - Fixed allocations are skipped if insufficient
-          funds remain.
-        - Percentage allocations cannot exceed the
-          remaining available salary.
+        Percentage requests are always calculated from the original
+        confirmed salary. Every rule is then checked against the funds
+        remaining when that rule is evaluated. An underfunded rule is
+        skipped in full and does not prevent later rules from running.
         """
 
         original_salary = deposit.amount_minor
@@ -101,8 +99,7 @@ class SalarySplitEngine:
                 continue
 
             if rule.method == SplitRule.Method.PERCENTAGE:
-
-                amount = int(
+                requested_amount = int(
                     (
                         Decimal(original_salary)
                         * rule.percentage
@@ -114,42 +111,39 @@ class SalarySplitEngine:
                 )
 
             elif rule.method == SplitRule.Method.FIXED:
-
-                amount = rule.amount_minor
-
-                if amount > remaining:
-                    allocations.append({
-                        "rule": rule,
-                        "amount_minor": 0,
-                        "status": SplitAllocation.Status.SKIPPED,
-                        "failure_reason": (
-                            "Insufficient available salary."
-                        ),
-                    })
-
-                    continue
+                requested_amount = rule.amount_minor
 
             else:
                 raise SplitEngineError(
                     "Unsupported split rule method."
                 )
 
-            if amount <= 0:
+            if requested_amount <= 0:
                 continue
 
-            if amount > remaining:
-                raise SplitEngineError(
-                    "Percentage allocations exceed available salary."
-                )
+            available_amount = remaining
+
+            if requested_amount > available_amount:
+                allocations.append({
+                    "rule": rule,
+                    "amount_minor": 0,
+                    "requested_amount_minor": requested_amount,
+                    "available_amount_minor": available_amount,
+                    "status": SplitAllocation.Status.SKIPPED,
+                    "failure_reason": "Insufficient available salary.",
+                })
+                continue
 
             allocations.append({
                 "rule": rule,
-                "amount_minor": amount,
+                "amount_minor": requested_amount,
+                "requested_amount_minor": requested_amount,
+                "available_amount_minor": available_amount,
                 "status": SplitAllocation.Status.PENDING,
                 "failure_reason": "",
             })
 
-            remaining -= amount
+            remaining -= requested_amount
 
         return allocations, remaining
 
@@ -321,6 +315,8 @@ class SalarySplitEngine:
                 execution=execution,
                 rule=item["rule"],
                 amount_minor=item["amount_minor"],
+                requested_amount_minor=item["requested_amount_minor"],
+                available_amount_minor=item["available_amount_minor"],
                 status=item["status"],
                 failure_reason=item["failure_reason"],
             )

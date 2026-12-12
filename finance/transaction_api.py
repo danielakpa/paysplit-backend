@@ -193,6 +193,8 @@ def _skipped_allocation_data(allocation):
         "status": allocation.status,
         "description": "Split allocation was skipped",
         "amount_minor": allocation.amount_minor,
+        "requested_amount_minor": allocation.requested_amount_minor,
+        "available_amount_minor": allocation.available_amount_minor,
         "currency": deposit.currency,
         "created_at": allocation.created_at,
         "failure_reason": allocation.failure_reason,

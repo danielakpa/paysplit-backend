@@ -696,6 +696,18 @@ class SplitAllocation(models.Model):
 
     amount_minor = models.PositiveBigIntegerField()
 
+    # Amount requested by the rule and funds available when it was evaluated.
+    # These preserve the reason a rule was skipped for historical review.
+    requested_amount_minor = models.PositiveBigIntegerField(
+        null=True,
+        blank=True,
+    )
+
+    available_amount_minor = models.PositiveBigIntegerField(
+        null=True,
+        blank=True,
+    )
+
     status = models.CharField(
         max_length=10,
         choices=Status.choices,

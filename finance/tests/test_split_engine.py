@@ -232,10 +232,14 @@ class SalarySplitEngineTests(TestCase):
 
         self.assertEqual(remaining, 6668)
 
-    def test_percentage_cannot_exceed_remaining_salary(self):
-        second_wallet = Wallet.objects.create(
+    def test_percentage_exceeding_remaining_salary_is_skipped_and_later_rules_continue(self):
+        percentage_wallet = Wallet.objects.create(
             user=self.user,
             name="Emergency",
+        )
+        later_wallet = Wallet.objects.create(
+            user=self.user,
+            name="Travel",
         )
 
         self.create_fixed_rule(
@@ -243,21 +247,46 @@ class SalarySplitEngineTests(TestCase):
             priority=1,
         )
 
-        self.create_percentage_rule(
+        percentage_rule = self.create_percentage_rule(
             percentage="30.00",
             priority=2,
-            wallet=second_wallet,
+            wallet=percentage_wallet,
         )
 
-        with self.assertRaises(SplitEngineError):
-            SalarySplitEngine.calculate_allocations(
-                self.deposit,
-                self.user.split_rules.order_by(
-                    "priority",
-                    "created_at",
-                    "id",
-                ),
-            )
+        later_rule = self.create_fixed_rule(
+            amount=1000000,
+            priority=3,
+            wallet=later_wallet,
+        )
+
+        allocations, remaining = SalarySplitEngine.calculate_allocations(
+            self.deposit,
+            self.user.split_rules.order_by(
+                "priority",
+                "created_at",
+                "id",
+            ),
+        )
+
+        self.assertEqual(len(allocations), 3)
+
+        skipped = allocations[1]
+        self.assertEqual(skipped["rule"].id, percentage_rule.id)
+        self.assertEqual(skipped["status"], SplitAllocation.Status.SKIPPED)
+        self.assertEqual(skipped["amount_minor"], 0)
+        self.assertEqual(skipped["requested_amount_minor"], 3000000)
+        self.assertEqual(skipped["available_amount_minor"], 2000000)
+        self.assertEqual(
+            skipped["failure_reason"],
+            "Insufficient available salary.",
+        )
+
+        later = allocations[2]
+        self.assertEqual(later["rule"].id, later_rule.id)
+        self.assertEqual(later["status"], SplitAllocation.Status.PENDING)
+        self.assertEqual(later["amount_minor"], 1000000)
+        self.assertEqual(later["available_amount_minor"], 2000000)
+        self.assertEqual(remaining, 1000000)
 
     # --------------------------------------------------
     # PRIORITY
@@ -375,6 +404,14 @@ class SalarySplitEngineTests(TestCase):
             allocations[0]["amount_minor"],
             0,
         )
+        self.assertEqual(
+            allocations[0]["requested_amount_minor"],
+            11000000,
+        )
+        self.assertEqual(
+            allocations[0]["available_amount_minor"],
+            10000000,
+        )
 
         self.assertEqual(remaining, 10000000)
 
@@ -424,6 +461,12 @@ class SalarySplitEngineTests(TestCase):
             ).count(),
             1,
         )
+
+        allocation = SplitAllocation.objects.get(
+            execution=result["execution"]
+        )
+        self.assertEqual(allocation.requested_amount_minor, 2000000)
+        self.assertEqual(allocation.available_amount_minor, 10000000)
 
     def test_duplicate_execution_is_prevented(self):
         self.create_fixed_rule(amount=2000000)
@@ -592,6 +635,88 @@ class SalarySplitEngineTests(TestCase):
         self.assertEqual(
             result["remaining_minor"],
             9900000,
+        )
+
+        self.assertEqual(
+            SplitExecution.objects.count(),
+            0,
+        )
+
+    def test_preview_processes_rules_in_priority_order(self):
+        second_wallet = Wallet.objects.create(
+            user=self.user,
+            name="Emergency",
+        )
+
+        lower_priority_rule = self.create_fixed_rule(
+            amount=1000000,
+            priority=2,
+        )
+
+        higher_priority_rule = self.create_fixed_rule(
+            amount=2000000,
+            priority=1,
+            wallet=second_wallet,
+        )
+
+        result = SalarySplitEngine.preview(
+            self.deposit.id,
+            self.user,
+        )
+
+        allocations = result["allocations"]
+
+        self.assertEqual(len(allocations), 2)
+
+        self.assertEqual(
+            allocations[0]["rule"].id,
+            higher_priority_rule.id,
+        )
+
+        self.assertEqual(
+            allocations[1]["rule"].id,
+            lower_priority_rule.id,
+        )
+
+        self.assertEqual(
+            SplitExecution.objects.count(),
+            0,
+        )
+
+    def test_preview_equal_priority_uses_creation_order(self):
+        second_wallet = Wallet.objects.create(
+            user=self.user,
+            name="Emergency",
+        )
+
+        first_rule = self.create_fixed_rule(
+            amount=1000000,
+            priority=1,
+        )
+
+        second_rule = self.create_fixed_rule(
+            amount=2000000,
+            priority=1,
+            wallet=second_wallet,
+        )
+
+        result = SalarySplitEngine.preview(
+            self.deposit.id,
+            self.user,
+        )
+
+        allocations = result["allocations"]
+
+        self.assertEqual(len(allocations), 2)
+
+        self.assertEqual(
+            allocations[0]["rule"].id,
+            first_rule.id,
+        )
+
+        self.assertEqual(
+            allocations[1]["rule"].id,
+            second_rule.id,
         )
 
         self.assertEqual(

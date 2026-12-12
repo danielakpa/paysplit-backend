@@ -600,6 +600,11 @@ class FinancialExecutionService:
             for allocation in allocations
         )
 
+        skipped_allocations = any(
+            allocation.status == SplitAllocation.Status.SKIPPED
+            for allocation in allocations
+        )
+
         if pending_beneficiary:
             if successful_wallet or failed_allocations:
                 execution.status = (
@@ -610,7 +615,7 @@ class FinancialExecutionService:
 
             execution.completed_at = None
 
-        elif failed_allocations:
+        elif failed_allocations or skipped_allocations:
             if total_allocated > 0:
                 execution.status = (
                     SplitExecution.Status.PARTIALLY_COMPLETED

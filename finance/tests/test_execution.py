@@ -107,6 +107,98 @@ class FinancialExecutionTests(TestCase):
             priority=priority,
         )
 
+    def create_second_wallet(self, name="Emergency"):
+        wallet_ledger = LedgerAccount.objects.create(
+            user=self.user,
+            name=f"{name} Wallet",
+            account_type=LedgerAccount.AccountType.WALLET,
+            currency="NGN",
+            normal_balance=LedgerAccount.NormalBalance.CREDIT,
+            is_system=False,
+        )
+
+        return Wallet.objects.create(
+            user=self.user,
+            name=name,
+            currency="NGN",
+            status=Wallet.Status.ACTIVE,
+            ledger_account=wallet_ledger,
+        )
+
+    def test_execution_processes_rules_in_priority_order(self):
+        second_wallet = self.create_second_wallet()
+
+        lower_priority_rule = self.create_wallet_rule(
+            amount=1_000_000,
+            priority=2,
+        )
+
+        higher_priority_rule = self.create_wallet_rule(
+            amount=2_000_000,
+            priority=1,
+            wallet=second_wallet,
+        )
+
+        execution = FinancialExecutionService.execute_split(
+            self.deposit.id,
+            self.user,
+        )
+
+        allocations = list(
+            SplitAllocation.objects.filter(
+                execution=execution
+            ).order_by("id")
+        )
+
+        self.assertEqual(len(allocations), 2)
+
+        self.assertEqual(
+            allocations[0].rule_id,
+            higher_priority_rule.id,
+        )
+
+        self.assertEqual(
+            allocations[1].rule_id,
+            lower_priority_rule.id,
+        )
+
+    def test_equal_priority_execution_uses_creation_order(self):
+        second_wallet = self.create_second_wallet()
+
+        first_rule = self.create_wallet_rule(
+            amount=1_000_000,
+            priority=1,
+        )
+
+        second_rule = self.create_wallet_rule(
+            amount=2_000_000,
+            priority=1,
+            wallet=second_wallet,
+        )
+
+        execution = FinancialExecutionService.execute_split(
+            self.deposit.id,
+            self.user,
+        )
+
+        allocations = list(
+            SplitAllocation.objects.filter(
+                execution=execution
+            ).order_by("id")
+        )
+
+        self.assertEqual(len(allocations), 2)
+
+        self.assertEqual(
+            allocations[0].rule_id,
+            first_rule.id,
+        )
+
+        self.assertEqual(
+            allocations[1].rule_id,
+            second_rule.id,
+        )
+
     def create_beneficiary_rule(self, amount, priority=1):
         beneficiary = Beneficiary.objects.create(
             user=self.user,
@@ -451,6 +543,63 @@ class FinancialExecutionTests(TestCase):
     # SKIPPED ALLOCATIONS
     # --------------------------------------------------
 
+    def test_successful_and_skipped_allocations_mark_execution_partial(self):
+        second_wallet_ledger = LedgerAccount.objects.create(
+            user=self.user,
+            name="Emergency Wallet",
+            account_type=LedgerAccount.AccountType.WALLET,
+            currency="NGN",
+            normal_balance=LedgerAccount.NormalBalance.CREDIT,
+            is_system=False,
+        )
+        second_wallet = Wallet.objects.create(
+            user=self.user,
+            name="Emergency",
+            currency="NGN",
+            status=Wallet.Status.ACTIVE,
+            ledger_account=second_wallet_ledger,
+        )
+
+        self.create_wallet_rule(
+            amount=8_000_000,
+            priority=1,
+        )
+        SplitRule.objects.create(
+            user=self.user,
+            wallet=second_wallet,
+            method=SplitRule.Method.PERCENTAGE,
+            amount_minor=None,
+            percentage="30.00",
+            priority=2,
+        )
+
+        execution = FinancialExecutionService.execute_split(
+            self.deposit.id,
+            self.user,
+        )
+
+        allocations = list(
+            SplitAllocation.objects.filter(execution=execution).order_by(
+                "rule__priority"
+            )
+        )
+
+        self.assertEqual(
+            allocations[0].status,
+            SplitAllocation.Status.SUCCESSFUL,
+        )
+        self.assertEqual(
+            allocations[1].status,
+            SplitAllocation.Status.SKIPPED,
+        )
+        self.assertEqual(allocations[1].requested_amount_minor, 3_000_000)
+        self.assertEqual(allocations[1].available_amount_minor, 2_000_000)
+        self.assertEqual(
+            execution.status,
+            SplitExecution.Status.PARTIALLY_COMPLETED,
+        )
+        self.assertEqual(execution.total_allocated_minor, 8_000_000)
+
     def test_skipped_allocation_does_not_move_money(self):
         self.create_wallet_rule(
             amount=11_000_000,
@@ -481,7 +630,7 @@ class FinancialExecutionTests(TestCase):
 
         self.assertEqual(
             execution.status,
-            SplitExecution.Status.SUCCESSFUL,
+            SplitExecution.Status.FAILED,
         )
 
         # Only the incoming salary transaction exists.
@@ -496,6 +645,114 @@ class FinancialExecutionTests(TestCase):
             ),
             10_000_000,
         )
+
+
+    def test_execution_continues_after_skipped_allocation(self):
+        second_wallet = self.create_second_wallet()
+
+        # First rule consumes 8 million.
+        self.create_wallet_rule(
+            amount=8_000_000,
+            priority=1,
+        )
+
+        # Second rule requests 3 million but only 2 million remains.
+        skipped_rule = SplitRule.objects.create(
+            user=self.user,
+            wallet=second_wallet,
+            method=SplitRule.Method.PERCENTAGE,
+            amount_minor=None,
+            percentage="30.00",
+            priority=2,
+        )
+
+        # Third rule requests 1 million, which should succeed.
+        # Third rule requests 1 million, which should succeed.
+        third_wallet = self.create_second_wallet(
+            name="Continuation"
+        )
+
+        third_rule = self.create_wallet_rule(
+            amount=1_000_000,
+            priority=3,
+            wallet=third_wallet,
+        )
+
+        execution = FinancialExecutionService.execute_split(
+            self.deposit.id,
+            self.user,
+        )
+
+        allocations = list(
+            SplitAllocation.objects.filter(
+                execution=execution
+            ).order_by("rule__priority", "id")
+        )
+
+        self.assertEqual(len(allocations), 3)
+
+        self.assertEqual(
+            allocations[0].status,
+            SplitAllocation.Status.SUCCESSFUL,
+        )
+
+        self.assertEqual(
+            allocations[1].rule_id,
+            skipped_rule.id,
+        )
+        self.assertEqual(
+            allocations[1].status,
+            SplitAllocation.Status.SKIPPED,
+        )
+        self.assertEqual(
+            allocations[1].requested_amount_minor,
+            3_000_000,
+        )
+        self.assertEqual(
+            allocations[1].available_amount_minor,
+            2_000_000,
+        )
+
+        self.assertEqual(
+            allocations[2].rule_id,
+            third_rule.id,
+        )
+        self.assertEqual(
+            allocations[2].status,
+            SplitAllocation.Status.SUCCESSFUL,
+        )
+
+        self.assertEqual(
+            execution.status,
+            SplitExecution.Status.PARTIALLY_COMPLETED,
+        )
+
+        self.assertEqual(
+            execution.total_allocated_minor,
+            9_000_000,
+        )
+
+        self.assertEqual(
+            LedgerService.get_account_balance(
+                self.salary_ledger.id
+            ),
+            1_000_000,
+        )
+
+        self.assertEqual(
+            LedgerService.get_account_balance(
+                self.wallet_ledger.id
+            ),
+            8_000_000,
+        )
+
+        self.assertEqual(
+            LedgerService.get_account_balance(
+                third_wallet.ledger_account_id
+            ),
+            1_000_000,
+        )
+
 
     # --------------------------------------------------
     # INVALID DESTINATION

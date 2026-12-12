@@ -108,6 +108,18 @@ def serialize_allocation(allocation):
         else allocation.failure_reason
     )
 
+    requested_amount_minor = (
+        allocation.get("requested_amount_minor")
+        if isinstance(allocation, dict)
+        else allocation.requested_amount_minor
+    )
+
+    available_amount_minor = (
+        allocation.get("available_amount_minor")
+        if isinstance(allocation, dict)
+        else allocation.available_amount_minor
+    )
+
     destination = None
 
     if rule.wallet_id:
@@ -131,6 +143,8 @@ def serialize_allocation(allocation):
         "priority": rule.priority,
         "destination": destination,
         "amount_minor": amount_minor,
+        "requested_amount_minor": requested_amount_minor,
+        "available_amount_minor": available_amount_minor,
         "status": allocation_status,
         "failure_reason": failure_reason,
     }
@@ -185,6 +199,8 @@ def calculate_preview_fingerprint(preview):
         allocations.append({
             "rule_id": rule.id,
             "amount_minor": allocation["amount_minor"],
+            "requested_amount_minor": allocation["requested_amount_minor"],
+            "available_amount_minor": allocation["available_amount_minor"],
             "status": allocation["status"],
             "failure_reason": allocation.get("failure_reason", ""),
         })
